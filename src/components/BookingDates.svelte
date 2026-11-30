@@ -57,7 +57,7 @@
   let fpHoraSalida;
 
   // Hora mínima de entrega para una fecha: si es el primer día posible según la
-  // antelación mínima (ej: reservando a las 23:55, mañana desde las 09:55), si no 06:00
+  // antelación mínima (ej: reservando a las 23:55, mañana desde las 07:55), si no 06:00
   function calcularMinHoraEntrada(fechaStr) {
     const primera = primeraEntradaPosible();
     if (fechaStr && fechaStr === primera.fecha && primera.hora > HORA_MIN) {

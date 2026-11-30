@@ -5,10 +5,15 @@
   import { onMount } from "svelte";
   import { z } from "zod";
   import BookingDates from "./BookingDates.svelte";
+  import { ANTELACION_MINIMA_HORAS, cumpleAntelacion } from "@/lib/antelacion";
 
   export let lang = "es";
   const t = useTranslations(lang);
   const translatePath = useTranslatedPath(lang);
+
+  // Traduce un código de error de validación (sustituye {horas} por la antelación mínima)
+  const tError = (codigo) =>
+    t(`reservar.error.${codigo}`).replace("{horas}", String(ANTELACION_MINIMA_HORAS));
 
   const API_URL = import.meta.env.PUBLIC_API_URL;
 
@@ -95,6 +100,20 @@
 
         validarHoraFestivo(data.fechaEntrada, data.horaEntrada, "horaEntrada");
         validarHoraFestivo(data.fechaSalida, data.horaSalida, "horaSalida");
+
+        // Antelación mínima: se calcula con la hora actual al validar, así también
+        // se detecta a quien dejó el formulario abierto horas antes de enviarlo
+        if (
+          data.fechaEntrada &&
+          data.horaEntrada &&
+          !cumpleAntelacion(data.fechaEntrada, data.horaEntrada)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["horaEntrada"],
+            message: "antelacionInsuficiente",
+          });
+        }
       });
   };
 
@@ -310,7 +329,7 @@
 
         // Actualizamos solo ese error
         formErrors[field] = fieldError
-          ? t(`reservar.error.${fieldError.message}`)
+          ? tError(fieldError.message)
           : "";
 
         // Forzamos reactividad de Svelte
@@ -331,7 +350,7 @@
         const newErrors = {};
         err.errors.forEach((e) => {
           if (typeof e.path[0] === "string") {
-            newErrors[e.path[0]] = t(`reservar.error.${e.message}`);
+            newErrors[e.path[0]] = tError(e.message);
           }
         });
         formErrors = newErrors;
@@ -377,6 +396,11 @@
         // Scroll al mensaje de éxito
         window.scrollTo({ top: 0, behavior: "smooth" });
         // Opcional: Redirigir a pagina de gracias
+      } else if (result.errors?.some((e) => e.mensaje === "antelacionInsuficiente")) {
+        // La API rechazó por antelación insuficiente: lo mostramos traducido y en el campo
+        const mensaje = tError("antelacionInsuficiente");
+        formErrors = { ...formErrors, horaEntrada: mensaje };
+        submitError = mensaje;
       } else {
         submitError = result.message || t("reservar.error.errorEnvio");
       }

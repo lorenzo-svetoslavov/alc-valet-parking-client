@@ -6,6 +6,7 @@
   import { useTranslations } from "@/i18n/utils";
   import FlightLand from "@/assets/icons/FlightLand.svelte";
   import FlightTakeoff from "@/assets/icons/FlightTakeoff.svelte";
+  import { ANTELACION_MINIMA_HORAS, primeraEntradaPosible } from "@/lib/antelacion";
 
   // Props para recibir datos y devolverlos al padre (Two-way binding)
   export let lang = "es";
@@ -35,6 +36,7 @@
   // Horario de festivo: 24 y 31 de diciembre cerramos a las 14:00 (incluida)
   const HORA_MAX_FESTIVO = "14:00";
   const HORA_MAX_NORMAL = "23:55";
+  const HORA_MIN = "06:00";
 
   // Comprueba si una fecha es 24 o 31 de diciembre (cualquier año)
   function esCierreFestivo(fechaStr) {
@@ -54,20 +56,33 @@
   let fpHoraEntrada;
   let fpHoraSalida;
 
-  // Actualiza el maxTime del selector de hora según la fecha elegida
-  function actualizarMaxTimeHora(fpHora, fechaStr, horaActual, setHora) {
+  // Hora mínima de entrega para una fecha: si es el primer día posible según la
+  // antelación mínima (ej: reservando a las 23:55, mañana desde las 09:55), si no 06:00
+  function calcularMinHoraEntrada(fechaStr) {
+    const primera = primeraEntradaPosible();
+    if (fechaStr && fechaStr === primera.fecha && primera.hora > HORA_MIN) {
+      return primera.hora;
+    }
+    return HORA_MIN;
+  }
+
+  // Actualiza el minTime/maxTime del selector de hora según la fecha elegida
+  function actualizarLimitesHora(fpHora, fechaStr, horaActual, setHora, minTime = HORA_MIN) {
     if (!fpHora) return;
     const maxTime = esCierreFestivo(fechaStr) ? HORA_MAX_FESTIVO : HORA_MAX_NORMAL;
+    fpHora.set("minTime", minTime);
     fpHora.set("maxTime", maxTime);
 
-    // Si la hora seleccionada supera el nuevo máximo, la limpiamos
-    if (fechaStr && horaActual && horaActual > maxTime) {
+    // Si la hora seleccionada queda fuera del nuevo rango, la limpiamos
+    if (fechaStr && horaActual && (horaActual > maxTime || horaActual < minTime)) {
       fpHora.clear();
       setHora("");
     }
   }
 
-  // Texto de ayuda dinámico (06:00 - 14:00 en fechas de cierre festivo)
+  // Texto de ayuda dinámico (06:00 - 14:00 en fechas de cierre festivo,
+  // y la hora mínima por antelación en el primer día posible)
+  let minHoraEntrada = HORA_MIN;
   $: maxHoraEntrada = esCierreFestivo(fechaEntrada) ? HORA_MAX_FESTIVO : HORA_MAX_NORMAL;
   $: maxHoraSalida = esCierreFestivo(fechaSalida) ? HORA_MAX_FESTIVO : HORA_MAX_NORMAL;
 
@@ -94,8 +109,9 @@
       onChange: (selectedDates, dateStr) => {
         fechaEntrada = dateStr; // Actualizamos la variable para Svelte
 
-        // Límite de hora en 24/31 de diciembre (cierre festivo a las 14:00)
-        actualizarMaxTimeHora(fpHoraEntrada, dateStr, horaEntrada, (v) => (horaEntrada = v));
+        // Límites de hora: antelación mínima y cierre festivo 24/31 de diciembre (14:00)
+        minHoraEntrada = calcularMinHoraEntrada(dateStr);
+        actualizarLimitesHora(fpHoraEntrada, dateStr, horaEntrada, (v) => (horaEntrada = v), minHoraEntrada);
 
         // Actualizamos el mínimo de la salida
         fpSalida.set("minDate", dateStr);
@@ -114,7 +130,7 @@
         fechaSalida = dateStr; // Actualizamos variable
 
         // Límite de hora en 24/31 de diciembre (cierre festivo a las 14:00)
-        actualizarMaxTimeHora(fpHoraSalida, dateStr, horaSalida, (v) => (horaSalida = v));
+        actualizarLimitesHora(fpHoraSalida, dateStr, horaSalida, (v) => (horaSalida = v));
       },
     });
 
@@ -126,8 +142,8 @@
       dateFormat: "H:i",
       time_24hr: true, // Formato 24 horas
       locale: Spanish,
-      minTime: "06:00",
-      maxTime: "23:55",
+      minTime: HORA_MIN,
+      maxTime: HORA_MAX_NORMAL,
       minuteIncrement: 5,
     };
 
@@ -199,7 +215,10 @@
         <div class="invalid-feedback">{errors.horaEntrada}</div>
       {/if}
       <p class="text-xs text-gray-500 mt-1 flex items-center mb-0">
-        {t("reservar.textHelp.horaEntrada")}: 06:00 - {maxHoraEntrada}
+        {t("reservar.textHelp.horaEntrada")}: {minHoraEntrada} - {maxHoraEntrada}
+      </p>
+      <p class="text-xs text-gray-500 mt-1 mb-0">
+        {t("reservar.textHelp.antelacion").replace("{horas}", String(ANTELACION_MINIMA_HORAS))}
       </p>
     </div>
   </div>

@@ -66,9 +66,14 @@
     return HORA_MIN;
   }
 
-  // Actualiza el minTime/maxTime del selector de hora según la fecha elegida
+  // Aviso cuando la hora elegida deja de estar disponible al cambiar la fecha
+  let avisoHoraEntrada = "";
+  let avisoHoraSalida = "";
+
+  // Actualiza el minTime/maxTime del selector de hora según la fecha elegida.
+  // Devuelve true si tuvo que borrar la hora elegida (para avisar al cliente).
   function actualizarLimitesHora(fpHora, fechaStr, horaActual, setHora, minTime = HORA_MIN) {
-    if (!fpHora) return;
+    if (!fpHora) return false;
     const maxTime = esCierreFestivo(fechaStr) ? HORA_MAX_FESTIVO : HORA_MAX_NORMAL;
     fpHora.set("minTime", minTime);
     fpHora.set("maxTime", maxTime);
@@ -77,7 +82,9 @@
     if (fechaStr && horaActual && (horaActual > maxTime || horaActual < minTime)) {
       fpHora.clear();
       setHora("");
+      return true;
     }
+    return false;
   }
 
   // Texto de ayuda dinámico (06:00 - 14:00 en fechas de cierre festivo,
@@ -111,7 +118,10 @@
 
         // Límites de hora: antelación mínima y cierre festivo 24/31 de diciembre (14:00)
         minHoraEntrada = calcularMinHoraEntrada(dateStr);
-        actualizarLimitesHora(fpHoraEntrada, dateStr, horaEntrada, (v) => (horaEntrada = v), minHoraEntrada);
+        const horaPrevia = horaEntrada;
+        avisoHoraEntrada = actualizarLimitesHora(fpHoraEntrada, dateStr, horaEntrada, (v) => (horaEntrada = v), minHoraEntrada)
+          ? t("reservar.aviso.horaNoDisponible").replace("{hora}", horaPrevia).replace("{min}", minHoraEntrada).replace("{max}", esCierreFestivo(dateStr) ? HORA_MAX_FESTIVO : HORA_MAX_NORMAL)
+          : "";
 
         // Actualizamos el mínimo de la salida
         fpSalida.set("minDate", dateStr);
@@ -130,7 +140,10 @@
         fechaSalida = dateStr; // Actualizamos variable
 
         // Límite de hora en 24/31 de diciembre (cierre festivo a las 14:00)
-        actualizarLimitesHora(fpHoraSalida, dateStr, horaSalida, (v) => (horaSalida = v));
+        const horaPrevia = horaSalida;
+        avisoHoraSalida = actualizarLimitesHora(fpHoraSalida, dateStr, horaSalida, (v) => (horaSalida = v))
+          ? t("reservar.aviso.horaNoDisponible").replace("{hora}", horaPrevia).replace("{min}", HORA_MIN).replace("{max}", esCierreFestivo(dateStr) ? HORA_MAX_FESTIVO : HORA_MAX_NORMAL)
+          : "";
       },
     });
 
@@ -168,13 +181,19 @@
 
     fpHoraEntrada = flatpickr(refInputHoraEntrada, {
       ...configHora,
-      onChange: (_, timeStr) => (horaEntrada = timeStr),
+      onChange: (_, timeStr) => {
+        horaEntrada = timeStr;
+        if (timeStr) avisoHoraEntrada = "";
+      },
       onClose: corregirMinutos,
     });
 
     fpHoraSalida = flatpickr(refInputHoraSalida, {
       ...configHora,
-      onChange: (_, timeStr) => (horaSalida = timeStr),
+      onChange: (_, timeStr) => {
+        horaSalida = timeStr;
+        if (timeStr) avisoHoraSalida = "";
+      },
       onClose: corregirMinutos,
     });
   });
@@ -213,6 +232,8 @@
       />
       {#if errors.horaEntrada}
         <div class="invalid-feedback">{errors.horaEntrada}</div>
+      {:else if avisoHoraEntrada}
+        <div class="text-warning-emphasis small mt-1" role="alert">{avisoHoraEntrada}</div>
       {/if}
       <p class="text-xs text-gray-500 mt-1 flex items-center mb-0">
         {t("reservar.textHelp.horaEntrada")}: {minHoraEntrada} - {maxHoraEntrada}
@@ -255,6 +276,8 @@
       />
       {#if errors.horaSalida}
         <div class="invalid-feedback">{errors.horaSalida}</div>
+      {:else if avisoHoraSalida}
+        <div class="text-warning-emphasis small mt-1" role="alert">{avisoHoraSalida}</div>
       {/if}
       <p class="text-xs text-gray-500 mt-1 flex items-center mb-0">
         {t("reservar.textHelp.horaEntrada")}: 06:00 - {maxHoraSalida}

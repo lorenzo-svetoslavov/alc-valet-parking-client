@@ -368,7 +368,14 @@
     submitError = "";
     submitSuccess = false;
 
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      // Sin esto el cliente solo ve el error junto al campo, que puede quedar fuera de pantalla
+      submitError = t("reservar.error.revisaCampos");
+      setTimeout(() => {
+        document.querySelector(".is-invalid")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      return;
+    }
 
     isSubmitting = true;
 
@@ -389,7 +396,9 @@
         }),
       });
 
-      const result = await response.json();
+      // Si la API devuelve un error que no es JSON (p. ej. una página de error de Cloudflare),
+      // no lo tratamos como fallo de conexión: la reserva puede haberse guardado igualmente
+      const result = await response.json().catch(() => ({}));
 
       if (response.ok && result.success) {
         submitSuccess = true;
@@ -402,7 +411,9 @@
         formErrors = { ...formErrors, horaEntrada: mensaje };
         submitError = mensaje;
       } else {
-        submitError = result.message || t("reservar.error.errorEnvio");
+        submitError = response.status >= 500
+          ? t("reservar.error.errorServidor")
+          : result.message || t("reservar.error.errorEnvio");
       }
     } catch (err) {
       console.error("Error del formulario: ", err);

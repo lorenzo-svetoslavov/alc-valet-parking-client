@@ -70,6 +70,9 @@ export default defineConfig({
 
   adapter: cloudflare({
     // imageService: 'compile' solucionar el warning cuando arrancamos en local
+    // Prerender con Node: en este Windows el Control inteligente de aplicaciones
+    // bloquea workerd.exe (no está firmado) y la compilación falla.
+    prerenderEnvironment: 'node',
   }),
 
   integrations: [svelte()]

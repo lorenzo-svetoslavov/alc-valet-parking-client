@@ -1,7 +1,7 @@
 // Horas mínimas entre el momento de reservar y la entrega del coche.
 // IMPORTANTE: mantener igual que alcvaletparking-hono/src/utils/bookingRules.ts
 // (la API es la que bloquea de verdad; esto es para guiar al cliente en el formulario).
-export const ANTELACION_MINIMA_HORAS = 8;
+export const ANTELACION_MINIMA_HORAS = 10;
 const ANTELACION_MS = ANTELACION_MINIMA_HORAS * 3600000;
 
 // Todo se calcula en hora de Madrid, esté donde esté el cliente.
